@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=OSubStorm
+GenericName=Passive Subdomain Harvester
+Comment=Passive subdomain harvester (crt.sh, OTX, URLScan, Archive.org…) with HTTP probe & offline self-test
+Exec=x-terminal-emulator -e bash -c "/usr/bin/OSubStorm; echo; read -n1 -p 'Press any key...'"
+Icon=/usr/share/icons/Owl.png
+Terminal=false
+Categories=ORecon;
+Keywords=OSubStorm;subdomain;osint;crtsh;recon;owlsec;
+StartupNotify=true

@@ -1,6 +1,10 @@
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 
 from .deps import Dict, List, Optional, Tuple, concurrent, threading
+
+if _TYPE_CHECKING:
+    import requests
 
 # ══════════════════════════════════════════════════════════════════════════════
 #   HTTP PROBER

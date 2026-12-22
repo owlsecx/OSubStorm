@@ -1,7 +1,11 @@
+from typing import TYPE_CHECKING as _TYPE_CHECKING
 
 
 from .deps import Any, Dict, Optional, Set, re, time
 from .session import _parse_crtsh_json, _parse_hackertarget_text
+
+if _TYPE_CHECKING:
+    import requests
 
 #   DATA SOURCES
 # ══════════════════════════════════════════════════════════════════════════════

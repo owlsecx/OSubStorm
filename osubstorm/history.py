@@ -13,6 +13,9 @@ _session: Dict = {
     "http_map":    None,
     "elapsed":     0.0,
     "wildcard_ip": None,
+    "hints":       {},
+    "sources":     {},
+    "found_by":    {},
     "timestamp":   "",
 }
 

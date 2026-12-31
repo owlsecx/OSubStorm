@@ -1,13 +1,12 @@
-
-
-from .deps import Optional
+from .deps import Optional, secrets
 from .dns import resolve_subdomain
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 #   WILDCARD DETECTION
 # ══════════════════════════════════════════════════════════════════════════════
 
+
 def detect_wildcard(domain: str) -> Optional[str]:
-    test_sub = f"_osubstorm_wildcard_test_.{domain}"
-    ip = resolve_subdomain(test_sub)
-    return ip  # Returns IP if wildcard exists, None otherwise
+    """Address that a name nobody has created gets, None if there is none."""
+    return resolve_subdomain(f"osubstorm-{secrets.token_hex(8)}.{domain}")

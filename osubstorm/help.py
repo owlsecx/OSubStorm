@@ -1,6 +1,7 @@
 
 
 from .deps import os, platform
+from .constants import VERSION
 from .ui import C, color
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -49,12 +50,8 @@ def show_help():
 
     def item(key: str, val: str, key_clr=C.CYAN, val_clr=C.WHITE):
         inner = f"    {key:<20}  {val}"
-        pad   = W - len(inner)
-        print(color("  ║", C.CYAN) +
-              color(f"    {key:<20}", key_clr) +
-              color(val, val_clr) +
-              " " * max(pad - len(f"    {key:<20}") + len(key) + 4, 0) +
-              color("║", C.CYAN))
+        print(color("  ║", C.CYAN) + color(f"    {key:<20}  ", key_clr) + color(val, val_clr) +
+              " " * max(W - len(inner), 0) + color("║", C.CYAN))
 
     def note_line(text: str):
         inner = "    ◆  " + text
@@ -68,7 +65,7 @@ def show_help():
     print()
     box_top()
     box_blank()
-    box_title("OSubStorm v1.0  —  Help & Usage Guide")
+    box_title(f"OSubStorm v{VERSION}  —  Help & Usage Guide")
     box_title("Subdomain & DNS Intelligence Harvester")
     box_blank()
     box_sep()
@@ -76,10 +73,10 @@ def show_help():
     # DESCRIPTION
     section_header("DESCRIPTION")
     for line in [
-        "OSubStorm passively enumerates subdomains using 11 public",
-        "intelligence APIs: certificate logs, passive DNS databases,",
-        "threat-intel feeds, and web crawl archives.",
-        "Zero packets are sent to the target itself.",
+        "OSubStorm collects subdomains from up to 12 public sources:",
+        "certificate logs, passive DNS databases, threat-intel feeds",
+        "and web crawl archives. The harvest itself never contacts the",
+        "target; Deep Harvest then looks the names up and opens them.",
     ]:
         box_row(line, C.WHITE)
 
@@ -97,6 +94,7 @@ def show_help():
         ("[6]  Whois Lookup",     "Fetch WHOIS info for a domain"),
         ("[7]  History",          "View past session summaries"),
         ("[8]  Export Results",   "Save session — choose format & path"),
+        ("[9]  Compare",          "New and gone names of two saved harvests"),
         ("[H]  Help",             "This help page"),
         ("[0]  Exit",             "Quit OSubStorm"),
     ]
@@ -107,19 +105,20 @@ def show_help():
     box_sep()
 
     # DATA SOURCES
-    section_header("DATA SOURCES  (11 passive engines)")
+    section_header("DATA SOURCES")
     sources = [
-        ("crt.sh",          "Certificate Transparency logs — real-time SSL/TLS"),
-        ("HackerTarget",    "Passive DNS database — fast, broad coverage"),
-        ("BufferOver",      "FDNS/RDNS mass-DNS dataset"),
-        ("AlienVault OTX",  "Threat-intel passive DNS with pagination"),
-        ("RapidDNS",        "Community mass-DNS scanning dataset"),
-        ("URLScan.io",      "Browser-based crawl & domain index"),
-        ("Archive.org",     "Wayback Machine CDX API — historical URLs"),
-        ("ThreatCrowd",     "Community threat-intelligence graph"),
-        ("Shodan (passive)","Internet-wide scan data (no API key needed)"),
-        ("VirusTotal",      "Domain report passive subdomains (public API)"),
-        ("SecurityTrails",  "DNS history & passive subdomain data"),
+        ("crt.sh",          "Certificate Transparency logs"),
+        ("CertSpotter",     "Certificate Transparency logs"),
+        ("HackerTarget",    "Passive DNS (limited queries per day)"),
+        ("RapidDNS",        "Passive DNS"),
+        ("URLScan.io",      "Pages scanned by a browser"),
+        ("Anubis",          "Collected subdomain database"),
+        ("Archive.org",     "Addresses in the Wayback Machine"),
+        ("CommonCrawl",     "Addresses of the newest web crawl"),
+        ("AlienVault",      "Passive DNS        — key in $OTX_API_KEY"),
+        ("Shodan",          "Internet scans     — key in $SHODAN_API_KEY"),
+        ("VirusTotal",      "Passive DNS        — key in $VT_API_KEY"),
+        ("SecurityTrails",  "DNS history — key in $SECURITYTRAILS_API_KEY"),
     ]
     for name, desc in sources:
         item(f"  {name}", desc, C.MAGENTA, C.DIM + C.WHITE)
@@ -131,9 +130,9 @@ def show_help():
     section_header("EXPORT FORMATS")
     exports = [
         ("[TXT]",  "Plain numbered list — one subdomain per line"),
-        ("[JSON]", "Structured data with IP, HTTP status, metadata"),
+        ("[JSON]", "Structured data; needed for the comparison"),
         ("[CSV]",  "Spreadsheet-ready with all enrichment columns"),
-        ("[HTML]", "Interactive browser report with filtering"),
+        ("[HTML]", "One self-contained page with a filter"),
     ]
     for k, v in exports:
         item(k, v, C.GREEN, C.WHITE)
@@ -144,10 +143,10 @@ def show_help():
     # NOTES / LEGAL
     section_header("NOTES & LEGAL")
     for n in [
-        "100% passive — no packets ever sent to target systems",
-        "Rate-limited between each source to avoid bans",
+        "Sources never contact the target; the wildcard check asks DNS",
+        "A source that fails is shown as failed, not as empty",
         "Automatic deduplication across all sources",
-        "DNS resolution uses system resolver (non-recursive)",
+        "DNS resolution uses the resolver of this system",
         "HTTP probe: tries HTTPS first, then HTTP fallback",
         "Use ONLY on domains you own or have explicit permission",
         "OSubStorm is for authorized security research only",
@@ -160,7 +159,7 @@ def show_help():
     # KEYBOARD SHORTCUTS
     section_header("TIPS")
     tips = [
-        ("Auto-save",   "Enable in session settings to save after every harvest"),
+        ("Terminal",    "OSubStorm example.com -o report.html   (see --help)"),
         ("Output path", "Can be absolute or relative — directories auto-created"),
         ("URL input",   "You can paste full URLs — protocol/path stripped auto"),
         ("CTRL+C",      "Safe interrupt — exits cleanly from any operation"),
@@ -237,6 +236,9 @@ def src_line(source: str, new: int, total_from_src: int, total: int):
           color(f"+{new:<6}", new_clr) +
           color(f"src:{total_from_src:<7}", C.DIM) +
           color(f"total:{total}", C.CYAN))
+
+def src_problem(source: str, reason: str):
+    print("  " + color("│  ", C.YELLOW) + color(source.ljust(18), C.WHITE) + color(reason.ljust(44), C.ORANGE))
 
 def prompt(msg: str) -> str:
     return input(color("  [»] ", C.YELLOW) + color(msg, C.WHITE)).strip()

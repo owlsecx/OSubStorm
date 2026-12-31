@@ -40,8 +40,8 @@ def ask_output_path(domain: str, ext: str) -> str:
 
     if ch in mapping:
         chosen = mapping[ch]
-    elif ch == "5" or (ch and ch not in mapping):
-        typed = ch if ch not in ("5",) else prompt("Enter full path: ")
+    elif ch:
+        typed = ch if ch != "5" else prompt("Enter full path: ")
         if not typed:
             typed = default
         # Expand home dir
@@ -52,12 +52,5 @@ def ask_output_path(domain: str, ext: str) -> str:
         chosen = typed
     else:
         chosen = default
-
-    # Auto-create directories
-    d = os.path.dirname(os.path.abspath(chosen))
-    try:
-        os.makedirs(d, exist_ok=True)
-    except Exception:
-        pass
 
     return chosen

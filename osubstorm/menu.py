@@ -3,7 +3,7 @@
 from .deps import sys, time
 from .help import clear, err, pause, prompt, show_help
 from .history import _session
-from .modules import module_deep_harvest, module_export, module_history, module_multi_domain, module_quick_harvest, module_single_source, module_source_select, module_whois
+from .modules import module_compare, module_deep_harvest, module_export, module_history, module_multi_domain, module_quick_harvest, module_single_source, module_source_select, module_whois
 from .ui import C, banner, color
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -28,7 +28,7 @@ def main_menu():
         print()
 
         menu_items = [
-            ("1", "Quick Harvest   ",  "All 11 sources — instant results",         C.GREEN),
+            ("1", "Quick Harvest   ",  "Every source at once",         C.GREEN),
             ("2", "Deep Harvest    ",  "Sources + DNS resolve + HTTP probe",        C.LIME),
             ("3", "Source Select   ",  "Pick which sources to query",               C.CYAN),
             ("4", "Single Source   ",  "Query exactly one data source",             C.CYAN),
@@ -36,6 +36,7 @@ def main_menu():
             ("6", "Whois Lookup    ",  "Domain registration & RDAP info",           C.MAGENTA),
             ("7", "History         ",  "View this session's past harvests",         C.GRAY),
             ("8", "Export Results  ",  "Save last session — choose format & path",  C.ORANGE),
+            ("9", "Compare         ",  "New and gone names of two harvests",        C.ORANGE),
         ]
 
         for num, name, desc, clr in menu_items:
@@ -69,6 +70,7 @@ def main_menu():
             "6": lambda: (module_whois(),          pause()),
             "7": lambda: (module_history(),        pause()),
             "8": lambda: (module_export(),         pause()),
+            "9": lambda: (module_compare(),        pause()),
         }
 
         if choice == "0":

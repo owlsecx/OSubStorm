@@ -1,5 +1,5 @@
 
 
 TOOL_NAME = "OSubStorm"
-VERSION = "v1.0"
+VERSION = "2.0.0"
 SITE = "owlsec.org"

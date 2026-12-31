@@ -1,195 +1,123 @@
-
-
-from .deps import Dict, List, Optional, csv, datetime, json, os, tempfile
-from .help import err, ok, prompt, row, section, warn
+from .deps import Any, Dict, List, Optional, Path, csv, datetime, html, io, json
+from .constants import SITE, TOOL_NAME, VERSION
+from .help import err, ok, prompt, section
+from .htmlkit import html_chip, html_page, html_search, html_table, html_tiles
 from .output_path import ask_output_path
 from .ui import C, color
 
+
 # ══════════════════════════════════════════════════════════════════════════════
-#   EXPORT ENGINE
+#   EXPORT ENGINE  (every format is made of the document that JSON holds)
 # ══════════════════════════════════════════════════════════════════════════════
 
-def export_txt(domain: str, subs: List[str], path: str) -> bool:
+
+def make_document(domain: str, subs: List[str],
+                  dns_map: Optional[Dict] = None,
+                  http_map: Optional[Dict] = None,
+                  hints: Optional[Dict[str, str]] = None,
+                  sources: Optional[Dict[str, Any]] = None,
+                  found_by: Optional[Dict[str, List[str]]] = None) -> Dict[str, Any]:
+    data: Dict[str, Any] = {
+        "tool":       TOOL_NAME,
+        "version":    VERSION,
+        "developer":  "khaled.s.haddad",
+        "website":    SITE,
+        "generated":  datetime.now().isoformat(timespec="seconds"),
+        "domain":     domain,
+        "total":      len(subs),
+        "sources":    sources or {},
+        "subdomains": [],
+    }
+    for s in subs:
+        entry: Dict[str, Any] = {"subdomain": s}
+        if found_by:
+            entry["sources"] = sorted(found_by.get(s, []))
+        if dns_map and s in dns_map:
+            entry["ip"] = dns_map[s]
+        if http_map and s in http_map:
+            entry["http_status"], entry["http_url"] = http_map[s] or (None, None)
+        if hints and s in hints:
+            entry["takeover_hint"] = hints[s]
+        data["subdomains"].append(entry)
+    return data
+
+
+def _problems(doc: Dict) -> List[str]:
+    return [f"{name}: {v}" for name, v in doc["sources"].items() if isinstance(v, str)]
+
+
+def to_txt(doc: Dict) -> str:
+    lines = [f"{TOOL_NAME} v{VERSION} — {SITE}", f"Target  : {doc['domain']}", f"Total   : {doc['total']}",
+             f"Date    : {doc['generated']}"]
+    lines += [f"Source  : {p}" for p in _problems(doc)]
+    lines.append("=" * 60)
+    for i, e in enumerate(doc["subdomains"], 1):
+        extra = [str(e[k]) for k in ("ip", "http_status") if e.get(k)]
+        if e.get("takeover_hint"):
+            extra.append("CNAME " + e["takeover_hint"])
+        lines.append(f"{i:6}. {e['subdomain']}" + (f"   {'  '.join(extra)}" if extra else ""))
+    return "\n".join(lines) + "\n"
+
+
+def to_json(doc: Dict) -> str:
+    return json.dumps(doc, indent=2, ensure_ascii=False) + "\n"
+
+
+def table_to_csv(fields: List[str], rows: List[Dict]) -> str:
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=fields, extrasaction="ignore")
+    writer.writeheader()
+    # a spreadsheet must not run a text as a formula
+    writer.writerows({k: "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@") else v
+                      for k, v in r.items()} for r in rows)
+    return buf.getvalue()
+
+
+def to_csv(doc: Dict) -> str:
+    fields = ["#", "subdomain"] + [k for k in ("ip", "http_status", "http_url", "takeover_hint", "sources")
+                                   if any(k in e for e in doc["subdomains"])]
+    return table_to_csv(fields, [{"#": i, **e, "sources": " ".join(e.get("sources", []))}
+                                 for i, e in enumerate(doc["subdomains"], 1)])
+
+
+def to_html(doc: Dict) -> str:
+    subs = doc["subdomains"]
+    live = sum(bool(e.get("ip")) for e in subs)
+    http = sum(bool(e.get("http_status")) for e in subs)
+    hints = [e for e in subs if e.get("takeover_hint")]
+    body = html_tiles([("Subdomains", doc["total"], doc["domain"]),
+                       ("With an address", live if any("ip" in e for e in subs) else "–", "DNS"),
+                       ("Web servers", http if any("http_status" in e for e in subs) else "–", "HTTP answers"),
+                       ("Takeover hints", len(hints), "dead CNAME records")])
+    rows = []
+    for e in subs:
+        status = e.get("http_status")
+        kind = "good" if status and status < 400 else "medium"
+        rows.append([(html.escape(e["subdomain"]), "n"), e.get("ip") or "",
+                     (html_chip(status, kind) if status else "", "n"), e.get("http_url") or "",
+                     (html_chip("CNAME " + e["takeover_hint"], "high") if e.get("takeover_hint") else "", ""),
+                     ", ".join(e.get("sources", []))])
+    body += "<h2>Subdomains</h2>" + html_search("Filter…") + html_table(
+        ["Subdomain", "Address", "HTTP", "Final URL", "Note", "Found by"], rows, find=True)
+    if doc["sources"]:
+        body += "<h2>Sources</h2>" + html_table(["Source", "Result"], [
+            [n, f"{v} names" if isinstance(v, int) else v] for n, v in doc["sources"].items()])
+    return html_page(TOOL_NAME, VERSION, f"khaled.s.haddad · {SITE}", doc["domain"],
+                     [("Generated", doc["generated"].replace("T", " "))], body)
+
+
+FORMATS = {".txt": to_txt, ".json": to_json, ".csv": to_csv, ".html": to_html}
+
+
+def save_text(path: str, text: str) -> bool:
+    target = Path(path).expanduser()
     try:
-        d = os.path.dirname(os.path.abspath(path)) or "."
-        os.makedirs(d, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(f"OSubStorm v1.0 — owlsec.org\n")
-            f.write(f"Target  : {domain}\n")
-            f.write(f"Total   : {len(subs)}\n")
-            f.write(f"Date    : {datetime.now().isoformat()}\n")
-            f.write("=" * 60 + "\n")
-            for i, s in enumerate(subs, 1):
-                f.write(f"{i:6}. {s}\n")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, "w", newline="", encoding="utf-8") as f:
+            f.write(text)
         return True
-    except Exception as e:
-        err(f"TXT export failed: {e}")
-        return False
-
-
-def export_json(domain: str, subs: List[str], path: str,
-                dns_map: Optional[Dict] = None,
-                http_map: Optional[Dict] = None) -> bool:
-    try:
-        data = {
-            "tool":       "OSubStorm",
-            "version":    "1.0",
-            "developer":  "khaled.s.haddad",
-            "website":    "owlsec.org",
-            "generated":  datetime.now().isoformat(),
-            "domain":     domain,
-            "total":      len(subs),
-            "subdomains": [],
-        }
-        for s in subs:
-            entry: Dict = {"subdomain": s}
-            if dns_map:
-                entry["ip"] = dns_map.get(s)
-            if http_map:
-                h = http_map.get(s)
-                entry["http_status"] = h[0] if h else None
-                entry["http_url"]    = h[1] if h else None
-            data["subdomains"].append(entry)
-
-        d   = os.path.dirname(os.path.abspath(path)) or "."
-        os.makedirs(d, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(prefix=".tmp_", suffix=".json", dir=d)
-        with os.fdopen(fd, "w") as f:
-            json.dump(data, f, indent=2)
-        os.replace(tmp, path)
-        return True
-    except Exception as e:
-        err(f"JSON export failed: {e}")
-        return False
-
-
-def export_csv(domain: str, subs: List[str], path: str,
-               dns_map: Optional[Dict] = None,
-               http_map: Optional[Dict] = None) -> bool:
-    try:
-        d = os.path.dirname(os.path.abspath(path)) or "."
-        os.makedirs(d, exist_ok=True)
-        with open(path, "w", newline="", encoding="utf-8") as f:
-            fields = ["#", "subdomain"]
-            if dns_map:
-                fields.append("ip")
-            if http_map:
-                fields += ["http_status", "http_url"]
-            writer = csv.DictWriter(f, fieldnames=fields)
-            writer.writeheader()
-            for i, s in enumerate(subs, 1):
-                row_data: Dict = {"#": i, "subdomain": s}
-                if dns_map:
-                    row_data["ip"] = dns_map.get(s) or ""
-                if http_map:
-                    h = http_map.get(s)
-                    row_data["http_status"] = h[0] if h else ""
-                    row_data["http_url"]    = h[1] if h else ""
-                writer.writerow(row_data)
-        return True
-    except Exception as e:
-        err(f"CSV export failed: {e}")
-        return False
-
-
-def export_html(domain: str, subs: List[str], path: str,
-                dns_map: Optional[Dict] = None,
-                http_map: Optional[Dict] = None) -> bool:
-    try:
-        d = os.path.dirname(os.path.abspath(path)) or "."
-        os.makedirs(d, exist_ok=True)
-
-        rows_html = ""
-        for i, s in enumerate(subs, 1):
-            ip   = (dns_map.get(s)  or "") if dns_map  else ""
-            http = (http_map.get(s)      ) if http_map else None
-            sc   = http[0] if http else ""
-            url  = http[1] if http else ""
-            sc_class = ""
-            if sc:
-                sc_class = ("ok" if sc < 300 else
-                            "redir" if sc < 400 else
-                            "err")
-            rows_html += f"""
-      <tr>
-        <td>{i}</td>
-        <td class="sub">{s}</td>
-        <td>{ip}</td>
-        <td class="{sc_class}">{sc}</td>
-        <td class="url"><a href="{url}" target="_blank">{url[:60]}</a></td>
-      </tr>"""
-
-        html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>OSubStorm — {domain}</title>
-<style>
-  *{{box-sizing:border-box;margin:0;padding:0}}
-  body{{background:#0d1117;color:#e6edf3;font-family:monospace;padding:20px}}
-  h1{{color:#58a6ff;margin-bottom:4px}}
-  .meta{{color:#8b949e;margin-bottom:20px;font-size:13px}}
-  .toolbar{{margin-bottom:12px;display:flex;gap:10px;align-items:center}}
-  input#filter{{background:#161b22;border:1px solid #30363d;color:#e6edf3;
-                padding:6px 12px;border-radius:6px;font-size:13px;width:320px}}
-  .badge{{background:#21262d;border:1px solid #30363d;border-radius:20px;
-          padding:3px 12px;font-size:12px;color:#8b949e}}
-  table{{width:100%;border-collapse:collapse;font-size:13px}}
-  th{{background:#161b22;color:#8b949e;padding:8px 12px;text-align:left;
-      border-bottom:1px solid #21262d;position:sticky;top:0}}
-  td{{padding:7px 12px;border-bottom:1px solid #161b22}}
-  tr:hover td{{background:#161b22}}
-  .sub{{color:#79c0ff;font-weight:bold}}
-  .ok{{color:#3fb950}}.redir{{color:#d29922}}.err{{color:#f85149}}
-  .url a{{color:#8b949e;text-decoration:none}}
-  .url a:hover{{color:#58a6ff}}
-  .footer{{margin-top:20px;color:#484f58;font-size:11px;text-align:center}}
-</style>
-</head>
-<body>
-<h1>🦉 OSubStorm v1.0</h1>
-<div class="meta">
-  Target: <strong style="color:#e6edf3">{domain}</strong> &nbsp;|&nbsp;
-  Total: <strong style="color:#3fb950">{len(subs)}</strong> subdomains &nbsp;|&nbsp;
-  Generated: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")} &nbsp;|&nbsp;
-  owlsec.org
-</div>
-<div class="toolbar">
-  <input id="filter" type="text" placeholder="🔍 Filter subdomains..." oninput="filterTable()">
-  <span class="badge" id="count">{len(subs)} results</span>
-</div>
-<table id="tbl">
-  <thead>
-    <tr>
-      <th>#</th><th>Subdomain</th><th>IP Address</th>
-      <th>HTTP</th><th>URL</th>
-    </tr>
-  </thead>
-  <tbody>{rows_html}
-  </tbody>
-</table>
-<div class="footer">OSubStorm v1.0 — owlsec.org — khaled.s.haddad — {datetime.now().year}</div>
-<script>
-function filterTable(){{
-  var f=document.getElementById('filter').value.toLowerCase();
-  var rows=document.querySelectorAll('#tbl tbody tr');
-  var shown=0;
-  rows.forEach(function(r){{
-    var t=r.innerText.toLowerCase();
-    if(t.includes(f)){{r.style.display='';shown++;}}
-    else{{r.style.display='none';}}
-  }});
-  document.getElementById('count').textContent=shown+' results';
-}}
-</script>
-</body>
-</html>"""
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(html)
-        return True
-    except Exception as e:
-        err(f"HTML export failed: {e}")
+    except OSError as e:
+        err(f"Export failed: {e}")
         return False
 
 
@@ -197,46 +125,21 @@ function filterTable(){{
 #   EXPORT DISPATCHER  (format + path chooser)
 # ══════════════════════════════════════════════════════════════════════════════
 
-def run_export(domain: str, subs: List[str],
-               dns_map: Optional[Dict] = None,
-               http_map: Optional[Dict] = None):
-    if not subs:
-        warn("Nothing to export — run a harvest first")
-        return
 
+def run_export(doc: Dict, name: str, formats=None):
     section("Export Format")
-    formats = [
-        ("1", "TXT",  ".txt",  "Plain numbered list"),
-        ("2", "JSON", ".json", "Structured with DNS/HTTP metadata"),
-        ("3", "CSV",  ".csv",  "Spreadsheet-ready"),
-        ("4", "HTML", ".html", "Interactive browser report"),
-    ]
-    for num, name, ext, desc in formats:
+    kinds = [("1", ".txt",  "Plain numbered list"), ("2", ".json", "Structured, for a later comparison"),
+             ("3", ".csv",  "Spreadsheet-ready"), ("4", ".html", "One page for the browser")]
+    for num, ext, desc in kinds:
         print("  " + color(f"[{num}]", C.CYAN) +
-              color(f"  {name.ljust(6)}", C.WHITE) +
+              color(f"  {ext[1:].upper().ljust(6)}", C.WHITE) +
               color(f"  {ext.ljust(8)}", C.LIME) +
               color(f"— {desc}", C.DIM))
-
-    ch = prompt("Select format [1-4]: ")
-    fmt_map = {f[0]: f for f in formats}
-    if ch not in fmt_map:
+    ch  = prompt("Select format [1-4]: ")
+    ext = next((k[1] for k in kinds if k[0] == ch), None)
+    if not ext:
         err("Invalid format choice"); return
-
-    _, fmt_name, ext, _ = fmt_map[ch]
-    path = ask_output_path(domain, ext)
-
-    dispatch = {
-        "1": lambda: export_txt(domain, subs, path),
-        "2": lambda: export_json(domain, subs, path, dns_map, http_map),
-        "3": lambda: export_csv(domain, subs, path, dns_map, http_map),
-        "4": lambda: export_html(domain, subs, path, dns_map, http_map),
-    }
-
-    if dispatch[ch]():
+    path = ask_output_path(name, ext)
+    if save_text(path, (formats or FORMATS)[ext](doc)):
         print()
-        ok(f"Saved as {fmt_name}  →  {path}")
-        row("Subdomains", str(len(subs)))
-        row("Format",     fmt_name)
-        row("Path",       path)
-    else:
-        err("Export failed")
+        ok(f"Saved as {ext[1:].upper()}  →  {path}")

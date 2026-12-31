@@ -1,6 +1,7 @@
 
 
-from .deps import datetime, platform, sys
+from .deps import datetime, os, platform, sys
+from .constants import VERSION
 
 # ══════════════════════════════════════════════════════════════════════════════
 #   TERMINAL COLORS & STYLING
@@ -26,11 +27,11 @@ class C:
     PINK    = "\033[38;5;213m"
     LIME    = "\033[38;5;118m"
 
-def color(text: str, clr: str) -> str:
-    return clr + str(text) + C.RESET
+USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
-def supports_color() -> bool:
-    return hasattr(sys.stdout, "isatty") and sys.stdout.isatty()
+def color(text: str, clr: str) -> str:
+    return clr + str(text) + C.RESET if USE_COLOR else str(text)
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 #   BANNER
@@ -50,10 +51,10 @@ def banner():
     print(color("  ╠══════════════════════════════════════════════════════════════╣", C.CYAN))
     print(color("  ║", C.CYAN) +
           color("    Subdomain & DNS Intelligence Harvester", C.BOLD + C.WHITE) +
-          color("   v1.0     ", C.LIME) +
+          color(f"   v{VERSION}   ", C.LIME) +
           color("║", C.CYAN))
     print(color("  ║", C.CYAN) +
-          color("    100% Passive  ·  OSINT  ·  11 Sources  ·  Multi-Export   ", C.DIM + C.WHITE) +
+          color("    Passive  ·  OSINT  ·  12 Sources  ·  Compare  ·  Export  ", C.DIM + C.WHITE) +
           color("  ║", C.CYAN))
     print(color("  ╠══════════════════════════════════════════════════════════════╣", C.CYAN))
     print(color("  ║", C.CYAN) +

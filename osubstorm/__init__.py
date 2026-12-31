@@ -12,18 +12,18 @@
 # ║   Category  : ORecon / OSINT / Passive Reconnaissance                   ║
 # ║   Developer : khaled.s.haddad                                            ║
 # ║   Website   : owlsec.org                                                 ║
-# ║   Version   : v1.0                                                       ║
+# ║   Version   : 2.0.0                                                       ║
 # ║   Year      : 2026                                                       ║
 # ║                                                                          ║
-# ║   Sources   : crt.sh · HackerTarget · BufferOver · AlienVault OTX       ║
-# ║               ThreatCrowd · RapidDNS · URLScan.io · Archive.org         ║
-# ║               Shodan (passive) · VirusTotal · SecurityTrails             ║
+# ║   Sources   : crt.sh · Cert Spotter · HackerTarget · RapidDNS            ║
+# ║               URLScan.io · Anubis · Archive.org · Common Crawl           ║
+# ║               with a key: OTX · Shodan · VirusTotal · SecurityTrails     ║
 # ║                                                                          ║
 # ║   Features  : DNS resolve · HTTP probe · Whois lookup                   ║
 # ║               Export TXT / JSON / CSV / HTML · Rate-limit aware         ║
 # ║               Multi-domain · Source selector · Session history           ║
 # ║               Wildcard detection · Subdomain takeover hints              ║
-# ║               Colored output · Progress bars · Auto-save option          ║
+# ║               Colored output · Progress bars · Comparison                ║
 # ║                                                                          ║
 # ╚══════════════════════════════════════════════════════════════════════════╝
 

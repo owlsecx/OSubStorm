@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "osubstorm"
-version = "1.0"
-description = "Passive subdomain and DNS intelligence harvester — aggregates public OSINT sources such as crt.sh, HackerTarget, AlienVault OTX, RapidDNS, URLScan.io and Archive.org, resolves and HTTP-probes hosts, performs whois lookups and wildcard detection, with TXT/JSON/CSV/HTML export"
+version = "2.0.0"
+description = "Passive subdomain and DNS intelligence harvester — aggregates public OSINT sources such as crt.sh, Cert Spotter, HackerTarget, RapidDNS, URLScan.io and Common Crawl, resolves and HTTP-probes hosts, performs whois lookups and wildcard detection, compares two harvests, with TXT/JSON/CSV/HTML export"
 readme = "README.md"
 requires-python = ">=3.8"
 license = { text = "GPL-3.0-only" }
